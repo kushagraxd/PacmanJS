@@ -16,45 +16,43 @@ class Ghost {
         this.width = width;
         this.height = height;
         this.speed = speed;
+
         this.direction = DIRECTION_RIGHT;
+
         this.imageX = imageX;
         this.imageY = imageY;
         this.imageHeight = imageHeight;
         this.imageWidth = imageWidth;
+
         this.range = range;
-        this.randomTargetIndex = parseInt(Math.random() * 4);
+
+        this.randomTargetIndex = Math.floor(Math.random() * 4);
         this.target = randomTargetsForGhosts[this.randomTargetIndex];
+
         setInterval(() => {
             this.changeRandomDirection();
         }, 10000);
     }
 
     isInRange() {
-        let xDistance = Math.abs(pacman.getMapX() - this.getMapX());
-        let yDistance = Math.abs(pacman.getMapY() - this.getMapY());
-        if (
-            Math.sqrt(xDistance * xDistance + yDistance * yDistance) <=
-            this.range
-        ) {
-            return true;
-        }
-        return false;
+        const xDistance = Math.abs(pacman.getMapX() - this.getMapX());
+        const yDistance = Math.abs(pacman.getMapY() - this.getMapY());
+        return Math.sqrt(xDistance * xDistance + yDistance * yDistance) <= this.range;
     }
 
     changeRandomDirection() {
-        let addition = 1;
-        this.randomTargetIndex += addition;
-        this.randomTargetIndex = this.randomTargetIndex % 4;
+        this.randomTargetIndex = (this.randomTargetIndex + 1) % 4;
     }
 
     moveProcess() {
-        if (this.isInRange()) {
-            this.target = pacman;
-        } else {
-            this.target = randomTargetsForGhosts[this.randomTargetIndex];
-        }
+        // choose target
+        this.target = this.isInRange()
+            ? pacman
+            : randomTargetsForGhosts[this.randomTargetIndex];
+
         this.changeDirectionIfPossible();
         this.moveForwards();
+
         if (this.checkCollisions()) {
             this.moveBackwards();
             return;
@@ -63,16 +61,16 @@ class Ghost {
 
     moveBackwards() {
         switch (this.direction) {
-            case 4: // Right
+            case DIRECTION_RIGHT:
                 this.x -= this.speed;
                 break;
-            case 3: // Up
+            case DIRECTION_UP:
                 this.y += this.speed;
                 break;
-            case 2: // Left
+            case DIRECTION_LEFT:
                 this.x += this.speed;
                 break;
-            case 1: // Bottom
+            case DIRECTION_BOTTOM:
                 this.y -= this.speed;
                 break;
         }
@@ -80,66 +78,61 @@ class Ghost {
 
     moveForwards() {
         switch (this.direction) {
-            case 4: // Right
+            case DIRECTION_RIGHT:
                 this.x += this.speed;
                 break;
-            case 3: // Up
+            case DIRECTION_UP:
                 this.y -= this.speed;
                 break;
-            case 2: // Left
+            case DIRECTION_LEFT:
                 this.x -= this.speed;
                 break;
-            case 1: // Bottom
+            case DIRECTION_BOTTOM:
                 this.y += this.speed;
                 break;
         }
     }
 
     checkCollisions() {
-        let isCollided = false;
-        if (
-            map[parseInt(this.y / oneBlockSize)][
-                parseInt(this.x / oneBlockSize)
-            ] == 1 ||
-            map[parseInt(this.y / oneBlockSize + 0.9999)][
-                parseInt(this.x / oneBlockSize)
-            ] == 1 ||
-            map[parseInt(this.y / oneBlockSize)][
-                parseInt(this.x / oneBlockSize + 0.9999)
-            ] == 1 ||
-            map[parseInt(this.y / oneBlockSize + 0.9999)][
-                parseInt(this.x / oneBlockSize + 0.9999)
-            ] == 1
-        ) {
-            isCollided = true;
-        }
-        return isCollided;
+        // check 4 corners of ghost
+        return (
+            map[Math.floor(this.y / oneBlockSize)][Math.floor(this.x / oneBlockSize)] === 1 ||
+            map[Math.floor(this.y / oneBlockSize + 0.9999)][Math.floor(this.x / oneBlockSize)] === 1 ||
+            map[Math.floor(this.y / oneBlockSize)][Math.floor(this.x / oneBlockSize + 0.9999)] === 1 ||
+            map[Math.floor(this.y / oneBlockSize + 0.9999)][Math.floor(this.x / oneBlockSize + 0.9999)] === 1
+        );
     }
 
     changeDirectionIfPossible() {
-        let tempDirection = this.direction;
+        const tempDirection = this.direction;
+
         this.direction = this.calculateNewDirection(
             map,
-            parseInt(this.target.x / oneBlockSize),
-            parseInt(this.target.y / oneBlockSize)
+            Math.floor(this.target.x / oneBlockSize),
+            Math.floor(this.target.y / oneBlockSize)
         );
-        if (typeof this.direction == "undefined") {
+
+        if (typeof this.direction === "undefined") {
             this.direction = tempDirection;
             return;
         }
+
+        // keep aligned with grid
         if (
-            this.getMapY() != this.getMapYRightSide() &&
-            (this.direction == DIRECTION_LEFT ||
-                this.direction == DIRECTION_RIGHT)
+            this.getMapY() !== this.getMapYRightSide() &&
+            (this.direction === DIRECTION_LEFT || this.direction === DIRECTION_RIGHT)
         ) {
             this.direction = DIRECTION_UP;
         }
+
         if (
-            this.getMapX() != this.getMapXRightSide() &&
-            this.direction == DIRECTION_UP
+            this.getMapX() !== this.getMapXRightSide() &&
+            this.direction === DIRECTION_UP
         ) {
             this.direction = DIRECTION_LEFT;
         }
+
+        // test movement
         this.moveForwards();
         if (this.checkCollisions()) {
             this.moveBackwards();
@@ -147,107 +140,83 @@ class Ghost {
         } else {
             this.moveBackwards();
         }
-        console.log(this.direction);
     }
 
     calculateNewDirection(map, destX, destY) {
-        let mp = [];
-        for (let i = 0; i < map.length; i++) {
-            mp[i] = map[i].slice();
-        }
+        const mp = map.map((row) => row.slice());
 
-        let queue = [
-            {
-                x: this.getMapX(),
-                y: this.getMapY(),
-                rightX: this.getMapXRightSide(),
-                rightY: this.getMapYRightSide(),
-                moves: [],
-            },
+        const queue = [
+            { x: this.getMapX(), y: this.getMapY(), moves: [] }
         ];
+
         while (queue.length > 0) {
-            let poped = queue.shift();
-            if (poped.x == destX && poped.y == destY) {
-                return poped.moves[0];
-            } else {
-                mp[poped.y][poped.x] = 1;
-                let neighborList = this.addNeighbors(poped, mp);
-                for (let i = 0; i < neighborList.length; i++) {
-                    queue.push(neighborList[i]);
-                }
+            const popped = queue.shift();
+
+            if (popped.x === destX && popped.y === destY) {
+                return popped.moves[0];
+            }
+
+            mp[popped.y][popped.x] = 1;
+            const neighbors = this.addNeighbors(popped, mp);
+
+            for (let i = 0; i < neighbors.length; i++) {
+                queue.push(neighbors[i]);
             }
         }
 
-        return 1; // direction
+        return DIRECTION_BOTTOM;
     }
 
-    addNeighbors(poped, mp) {
-        let queue = [];
-        let numOfRows = mp.length;
-        let numOfColumns = mp[0].length;
+    addNeighbors(popped, mp) {
+        const queue = [];
+        const numRows = mp.length;
+        const numCols = mp[0].length;
 
-        if (
-            poped.x - 1 >= 0 &&
-            poped.x - 1 < numOfRows &&
-            mp[poped.y][poped.x - 1] != 1
-        ) {
-            let tempMoves = poped.moves.slice();
+        // LEFT
+        if (popped.x - 1 >= 0 && popped.x - 1 < numCols && mp[popped.y][popped.x - 1] !== 1) {
+            const tempMoves = popped.moves.slice();
             tempMoves.push(DIRECTION_LEFT);
-            queue.push({ x: poped.x - 1, y: poped.y, moves: tempMoves });
+            queue.push({ x: popped.x - 1, y: popped.y, moves: tempMoves });
         }
-        if (
-            poped.x + 1 >= 0 &&
-            poped.x + 1 < numOfRows &&
-            mp[poped.y][poped.x + 1] != 1
-        ) {
-            let tempMoves = poped.moves.slice();
+
+        // RIGHT
+        if (popped.x + 1 >= 0 && popped.x + 1 < numCols && mp[popped.y][popped.x + 1] !== 1) {
+            const tempMoves = popped.moves.slice();
             tempMoves.push(DIRECTION_RIGHT);
-            queue.push({ x: poped.x + 1, y: poped.y, moves: tempMoves });
+            queue.push({ x: popped.x + 1, y: popped.y, moves: tempMoves });
         }
-        if (
-            poped.y - 1 >= 0 &&
-            poped.y - 1 < numOfColumns &&
-            mp[poped.y - 1][poped.x] != 1
-        ) {
-            let tempMoves = poped.moves.slice();
+
+        // UP
+        if (popped.y - 1 >= 0 && popped.y - 1 < numRows && mp[popped.y - 1][popped.x] !== 1) {
+            const tempMoves = popped.moves.slice();
             tempMoves.push(DIRECTION_UP);
-            queue.push({ x: poped.x, y: poped.y - 1, moves: tempMoves });
+            queue.push({ x: popped.x, y: popped.y - 1, moves: tempMoves });
         }
-        if (
-            poped.y + 1 >= 0 &&
-            poped.y + 1 < numOfColumns &&
-            mp[poped.y + 1][poped.x] != 1
-        ) {
-            let tempMoves = poped.moves.slice();
+
+        // DOWN
+        if (popped.y + 1 >= 0 && popped.y + 1 < numRows && mp[popped.y + 1][popped.x] !== 1) {
+            const tempMoves = popped.moves.slice();
             tempMoves.push(DIRECTION_BOTTOM);
-            queue.push({ x: poped.x, y: poped.y + 1, moves: tempMoves });
+            queue.push({ x: popped.x, y: popped.y + 1, moves: tempMoves });
         }
+
         return queue;
     }
 
     getMapX() {
-        let mapX = parseInt(this.x / oneBlockSize);
-        return mapX;
+        return Math.floor(this.x / oneBlockSize);
     }
 
     getMapY() {
-        let mapY = parseInt(this.y / oneBlockSize);
-        return mapY;
+        return Math.floor(this.y / oneBlockSize);
     }
 
     getMapXRightSide() {
-        let mapX = parseInt((this.x * 0.99 + oneBlockSize) / oneBlockSize);
-        return mapX;
+        return Math.floor((this.x * 0.99 + oneBlockSize) / oneBlockSize);
     }
 
     getMapYRightSide() {
-        let mapY = parseInt((this.y * 0.99 + oneBlockSize) / oneBlockSize);
-        return mapY;
-    }
-
-    changeAnimation() {
-        this.currentFrame =
-            this.currentFrame == this.frameCount ? 1 : this.currentFrame + 1;
+        return Math.floor((this.y * 0.99 + oneBlockSize) / oneBlockSize);
     }
 
     draw() {
@@ -264,27 +233,5 @@ class Ghost {
             this.height
         );
         canvasContext.restore();
-        canvasContext.beginPath();
-        canvasContext.strokeStyle = "red";
-        canvasContext.arc(
-            this.x + oneBlockSize / 2,
-            this.y + oneBlockSize / 2,
-            this.range * oneBlockSize,
-            0,
-            2 * Math.PI
-        );
-        canvasContext.stroke();
     }
 }
-
-let updateGhosts = () => {
-    for (let i = 0; i < ghosts.length; i++) {
-        ghosts[i].moveProcess();
-    }
-};
-
-let drawGhosts = () => {
-    for (let i = 0; i < ghosts.length; i++) {
-        ghosts[i].draw();
-    }
-};
